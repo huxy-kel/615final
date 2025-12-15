@@ -1,0 +1,145 @@
+---
+title: "615final"
+format: html
+editor: visual
+name: Xiaoyang Hu
+
+execute:
+  echo: false
+  warning: false
+  message: false
+---
+
+# Introduction
+
+This report analyzes demographic changes in Hainan Island over the period 2005–2024.
+
+# Data Sources
+
+The data is sourced from National Bureau of Statistics. https://data.stats.gov.cn/easyquery.htm?cn=E0103&zb=A030804&reg=460000&sj=2024
+
+# Data Clean
+Before conducting the exploratory data analysis, several data cleaning and preparation steps were applied to ensure consistency and usability of the dataset.
+First, the raw population data for Hainan Island were imported from a CSV file obtained from the National Bureau of Statistics. Since several variables were stored as character strings due to formatting issues in the original source, key demographic variables—including birth rate, death rate, male population, female population, natural growth rate, gender ratio, permanent population, sample total population, rural population, and urban population—were explicitly converted to numeric format. This step ensured that all variables could be correctly used in numerical calculations and visualizations.
+Next, the dataset was sorted chronologically by year to preserve the temporal structure of the data and to facilitate time-series analysis. This ordering is essential for accurately examining long-term demographic trends.
+In addition, a summary of missing values was generated for all variables to assess data completeness. This step allowed for verification that missing data were limited and did not substantially affect the reliability of subsequent analyses. No imputation was performed at this stage, as the focus of this report is descriptive exploration rather than causal modeling.
+Finally, the cleaned dataset was exported and saved as a separate file. This ensured reproducibility of the analysis and allowed the cleaned data to be reused consistently in later stages of the project.
+```{r}
+library(tidyverse)
+library(readr)
+raw <- read_csv("hainan_population.csv")
+data_clean <- raw %>%
+mutate(across(c(birth_rate, death_rate, male_population,
+natural_growth_rate, female_population,
+gender_ratio_female100, permanent_population,
+sample_total_population, rural_population,
+urban_population), as.numeric)) %>%
+arrange(year)
+na_summary <- data_clean %>% summarise(across(everything(), ~sum(is.na(.))))
+write_csv(data_clean, "hainan_population_clean.csv")
+
+library(maps)
+
+map(
+  "world",
+  xlim = c(108, 112),
+  ylim = c(17, 21),
+  fill = TRUE,
+  col = "steelblue",
+  bg = "white",
+  lwd = 0.5
+)
+
+title("Hainan Island")
+
+```
+
+# EDA
+The exploratory data analysis (EDA) focuses on identifying key demographic trends in Hainan Island from 2005 to 2024. Specifically, the analysis examines changes in total population size, birth and death rates, natural population growth, gender composition, and the distribution between urban and rural populations. Through a series of time-series visualizations, the EDA provides an overall descriptive understanding of how population structure and growth dynamics have evolved over time.
+
+Total Population Trend
+The total population trend plot shows a steady increase in Hainan Island’s population over the study period. By combining male and female population counts, this figure highlights long-term population expansion rather than short-term fluctuations. The upward trajectory suggests sustained demographic growth, indicating that Hainan Island has continued to attract or retain population over the past two decades.
+
+Birth Rate and Death Rate Trends
+The birth and death rate plot compares changes in fertility and mortality over time. The birth rate displays a clear downward trend, while the death rate remains relatively stable across most years. This divergence indicates that population growth driven by natural increase has weakened over time, reflecting broader demographic transitions such as declining fertility rates.
+
+Natural Growth Rate Trend
+The natural growth rate plot illustrates the combined effect of changes in birth and death rates. The overall declining pattern suggests that natural population increase has slowed significantly during the study period. In later years, the growth rate approaches low levels, implying that natural increase may no longer be the primary driver of population growth.
+
+Gender Ratio Trend
+The gender ratio plot presents the number of females per 100 males over time. The figure shows that the gender ratio remains relatively stable, with only minor year-to-year fluctuations. This stability suggests that there are no major long-term gender imbalances in Hainan Island’s population during the observed period.
+
+Urban and Rural Population Proportions
+The urban–rural population proportion plot demonstrates a clear shift in population structure. Over time, the proportion of the urban population increases steadily, while the rural population proportion declines. This pattern reflects ongoing urbanization and suggests that internal migration and economic development have played an important role in reshaping the population distribution.
+```{r}
+# -------------------------------
+# Population Trend: Total, Male, Female
+# -------------------------------
+data_clean <- data_clean %>%
+  mutate(total_population = male_population + female_population,
+         urban_ratio = urban_population / total_population * 100,
+         rural_ratio = rural_population / total_population * 100)
+
+# Plot total population over years
+ggplot(data_clean, aes(x = year, y = total_population)) +
+  geom_line(color = "blue", size = 1) +
+  geom_point(size = 2) +
+  labs(title = "Hainan Island Total Population (2005-2024)",
+       x = "Year", y = "Population") +
+  theme_minimal()
+
+# -------------------------------
+# Birth rate and death rate trend
+# -------------------------------
+data_long <- data_clean %>%
+  pivot_longer(cols = c(birth_rate, death_rate),
+               names_to = "rate_type", values_to = "rate")
+
+ggplot(data_long, aes(x = year, y = rate, color = rate_type)) +
+  geom_line(size = 1) +
+  geom_point() +
+  labs(title = "Hainan Island Birth and Death Rates (2005-2024)",
+       x = "Year", y = "Rate (%)", color = "Rate Type") +
+  theme_minimal()
+
+# -------------------------------
+# Natural growth rate trend
+# -------------------------------
+ggplot(data_clean, aes(x = year, y = natural_growth_rate)) +
+  geom_line(color = "green", size = 1) +
+  geom_point(size = 2) +
+  labs(title = "Hainan Island Natural Growth Rate (2005-2024)",
+       x = "Year", y = "Natural Growth Rate (%)") +
+  theme_minimal()
+
+# -------------------------------
+# Gender ratio trend
+# -------------------------------
+ggplot(data_clean, aes(x = year, y = gender_ratio_female100)) +
+  geom_line(color = "red", size = 1) +
+  geom_point(size = 2) +
+  labs(title = "Hainan Island Gender Ratio (Female per 100 Male)",
+       x = "Year", y = "Gender Ratio") +
+  theme_minimal()
+
+# -------------------------------
+# Urban vs Rural population proportion
+# -------------------------------
+data_rural_urban <- data_clean %>%
+  select(year, urban_ratio, rural_ratio) %>%
+  pivot_longer(cols = c(urban_ratio, rural_ratio),
+               names_to = "population_type", values_to = "ratio")
+
+ggplot(data_rural_urban, aes(x = year, y = ratio, fill = population_type)) +
+  geom_area(alpha = 0.6) +
+  scale_fill_manual(values = c("urban_ratio" = "orange", "rural_ratio" = "skyblue"),
+                    labels = c("Urban", "Rural")) +
+  labs(title = "Hainan Island Urban vs Rural Population Proportion",
+       x = "Year", y = "Population (%)", fill = "Population Type") +
+  theme_minimal()
+
+
+```
+# Conclusion
+From 2005 to 2024, Hainan Island experienced sustained population growth alongside significant structural changes. Although the total population continued to increase over time, birth rates declined steadily while death rates remained relatively stable, leading to a marked decrease in the natural population growth rate. This indicates that natural increase has become a less important driver of population growth in recent years.
+At the same time, the population distribution shifted strongly toward urban areas, reflecting ongoing urbanization and economic development across the island. The gender ratio remained relatively stable throughout the period, suggesting no major long-term gender imbalance. Overall, these trends highlight a demographic transition in which population growth persists despite slowing natural increase, underscoring the growing role of migration and structural change in shaping Hainan Island’s population dynamics.
